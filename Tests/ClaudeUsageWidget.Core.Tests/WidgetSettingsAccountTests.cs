@@ -53,4 +53,36 @@ public class WidgetSettingsAccountTests
 
         Assert.Equal(Two.Accounts, updated.Accounts);
     }
+
+    private static readonly WidgetSettingsData Three = new()
+    {
+        Accounts =
+        [
+            new AccountProfile("a", "A", null, null, 0),
+            new AccountProfile("b", "B", null, null, 1),
+            new AccountProfile("c", "C", null, null, 2),
+        ],
+    };
+
+    private static string Ids(WidgetSettingsData d) => string.Concat(d.Accounts.Select(a => a.Id));
+
+    [Theory]
+    [InlineData("b", -1, "bac")]
+    [InlineData("b", 1, "acb")]
+    [InlineData("a", 1, "bac")]
+    [InlineData("c", -1, "acb")]
+    [InlineData("a", -1, "abc")]
+    [InlineData("c", 1, "abc")]
+    [InlineData("missing", 1, "abc")]
+    public void WithAccountMovedReordersWithinBounds(string id, int delta, string expected)
+    {
+        Assert.Equal(expected, Ids(Three.WithAccountMoved(id, delta)));
+    }
+
+    [Fact]
+    public void WithAccountMovedAtEdgeReturnsSameInstance()
+    {
+        Assert.Same(Three, Three.WithAccountMoved("a", -1));
+        Assert.Same(Three, Three.WithAccountMoved("c", 1));
+    }
 }

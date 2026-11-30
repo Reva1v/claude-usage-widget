@@ -123,6 +123,22 @@ public sealed record WidgetSettingsData
     public WidgetSettingsData WithAccount(string id, Func<AccountProfile, AccountProfile> update) =>
         this with { Accounts = Accounts.Select(a => a.Id == id ? update(a) : a).ToList() };
 
+    /// A copy with one account moved by delta positions (-1 up, +1 down),
+    /// clamped to the list. An unknown id or a move past either end changes
+    /// nothing. The list order is the order of the panel rows and the menu.
+    public WidgetSettingsData WithAccountMoved(string id, int delta)
+    {
+        var list = Accounts.ToList();
+        var from = list.FindIndex(a => a.Id == id);
+        if (from < 0) return this;
+        var to = Math.Clamp(from + delta, 0, list.Count - 1);
+        if (to == from) return this;
+        var item = list[from];
+        list.RemoveAt(from);
+        list.Insert(to, item);
+        return this with { Accounts = list };
+    }
+
     /// Legacy single-account fields, from before there was an account list.
     /// Read once by <see cref="SettingsMigration"/> and cleared on the first
     /// save; never written again. Do not read them anywhere else — the live

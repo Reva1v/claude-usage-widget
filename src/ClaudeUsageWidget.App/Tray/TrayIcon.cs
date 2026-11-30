@@ -111,6 +111,9 @@ public sealed class TrayIcon : IDisposable
     /// <summary>Accounts — "Rename…" for this id.</summary>
     public event Action<string>? AccountRenameRequested;
 
+    /// <summary>Accounts — "Move up" (-1) / "Move down" (+1) for this id.</summary>
+    public event Action<string, int>? AccountMoveRequested;
+
     /// <summary>Accounts — "Sign out and remove" for this id.</summary>
     public event Action<string>? AccountRemoveRequested;
 
@@ -303,8 +306,9 @@ public sealed class TrayIcon : IDisposable
         // The accounts submenu is meaningless while there's only one account and
         // a second can't be added; but "add" is always needed, so we hide only
         // the list itself, not the whole item.
-        foreach (var account in accounts)
+        for (var i = 0; i < accounts.Count; i++)
         {
+            var account = accounts[i];
             var item = new ToolStripMenuItem(
                 account.DisplayName, null, (_, _) => AccountSelected?.Invoke(account.Id))
             {
@@ -312,6 +316,14 @@ public sealed class TrayIcon : IDisposable
             };
             var id = account.Id;
             item.DropDownItems.Add("Rename…", null, (_, _) => AccountRenameRequested?.Invoke(id));
+            item.DropDownItems.Add(new ToolStripMenuItem("Move up", null, (_, _) => AccountMoveRequested?.Invoke(id, -1))
+            {
+                Enabled = i > 0,
+            });
+            item.DropDownItems.Add(new ToolStripMenuItem("Move down", null, (_, _) => AccountMoveRequested?.Invoke(id, 1))
+            {
+                Enabled = i < accounts.Count - 1,
+            });
             item.DropDownItems.Add("Sign out and remove", null, (_, _) => AccountRemoveRequested?.Invoke(id));
             item.DropDown.Closing += CancelCloseOnItemClick;
             _accountsMenu.DropDownItems.Add(item);

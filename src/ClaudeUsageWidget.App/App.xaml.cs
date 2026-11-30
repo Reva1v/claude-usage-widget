@@ -149,6 +149,7 @@ public partial class App : System.Windows.Application
         _trayIcon.PanelOpacitySelected += OnPanelOpacitySelected;
         _trayIcon.AccountAddRequested += OnAccountAddRequested;
         _trayIcon.AccountRenameRequested += OnAccountRenameRequested;
+        _trayIcon.AccountMoveRequested += OnAccountMoveRequested;
         _trayIcon.AccountRemoveRequested += id => FireAndForget(() => OnAccountRemoveRequestedAsync(id));
 
         var settingsPath = Path.Combine(
@@ -1014,6 +1015,22 @@ public partial class App : System.Windows.Application
         RefreshTrayMenuState();
     }
 
+    private void OnAccountMoveRequested(string accountId, int delta)
+    {
+        var data = _settings!.Load();
+        var moved = data.WithAccountMoved(accountId, delta);
+        if (ReferenceEquals(moved, data)) return;
+
+        _settings.Save(moved);
+        ReloadAccountProfiles();
+        _widgetWindow!.RebuildLayout(_accounts.Count);
+        RenderWidget();
+        RenderTaskbarBand();
+        UpdateTrayTooltip();
+        RefreshTrayIcon();
+        RefreshTrayMenuState();
+    }
+
     private async Task OnAccountRemoveRequestedAsync(string accountId)
     {
         var runtime = _accounts.FirstOrDefault(a => a.Profile.Id == accountId);
@@ -1052,10 +1069,13 @@ public partial class App : System.Windows.Application
     /// or losing loaded snapshots.
     private void ReloadAccountProfiles()
     {
-        var byId = _settings!.Current().Accounts.ToDictionary(a => a.Id);
+        var current = _settings!.Current().Accounts;
+        var byId = current.ToDictionary(a => a.Id);
+        var order = current.Select((a, i) => (a.Id, i)).ToDictionary(x => x.Id, x => x.i);
         _accounts = _accounts
             .Where(a => byId.ContainsKey(a.Profile.Id))
             .Select(a => a with { Profile = byId[a.Profile.Id] })
+            .OrderBy(a => order[a.Profile.Id])
             .ToList();
     }
 
